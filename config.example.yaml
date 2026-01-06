@@ -1,0 +1,20 @@
+# Hugo-ATProto Configuration Example
+# Copy to hugo-atproto.yaml and customize for your blog
+
+# Hugo source directory (absolute path or relative to where you run the command)
+hugo_dir: /home/vitorpy/code/vitorpy.com
+
+# ATProto PDS settings
+atproto:
+  pds_url: https://bsky.social
+  handle: your-handle.bsky.social
+  # app_password should be set via ATPROTO_APP_PASSWORD environment variable
+  # Never commit your app password to git!
+
+# Content settings
+content:
+  blog_dir: content/blog  # Relative to hugo_dir
+  static_dir: static      # Relative to hugo_dir
+
+# State file location (tracks which posts have been published)
+state_file: .hugo-atproto-state.json

@@ -1,0 +1,21 @@
+# Binaries
+hugo-atproto
+hugo-atproto-*
+
+# State files
+.hugo-atproto-state.json
+
+# Test configs
+test-config.yaml
+
+# Go
+*.test
+*.out
+vendor/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
