@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          BINARY_NAME="hugo-atproto-${{ matrix.goos }}-${{ matrix.goarch }}"
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            BINARY_NAME="${BINARY_NAME}.exe"
+          fi
+
+          go build -ldflags="-s -w" -o "$BINARY_NAME" ./cmd/hugo-atproto
+
+          # Create checksum
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            sha256sum "$BINARY_NAME" > "$BINARY_NAME.sha256"
+          else
+            shasum -a 256 "$BINARY_NAME" > "$BINARY_NAME.sha256"
+          fi
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hugo-atproto-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            hugo-atproto-*
+            !hugo-atproto-*.sha256
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Display structure
+        run: ls -R artifacts
+
+      - name: Create Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Extract version from tag
+          VERSION=${GITHUB_REF#refs/tags/}
+
+          # Create release notes
+          cat > release_notes.md <<EOF
+          ## Hugo-ATProto $VERSION
+
+          Publish Hugo blog posts to ATProto via the Leaflet schema.
+
+          ### Installation
+
+          Download the appropriate binary for your platform below and make it executable:
+
+          \`\`\`bash
+          # Linux (amd64)
+          curl -L https://github.com/vitorpy/hugo-atproto/releases/download/$VERSION/hugo-atproto-linux-amd64 -o hugo-atproto
+          chmod +x hugo-atproto
+
+          # macOS (Apple Silicon)
+          curl -L https://github.com/vitorpy/hugo-atproto/releases/download/$VERSION/hugo-atproto-darwin-arm64 -o hugo-atproto
+          chmod +x hugo-atproto
+          \`\`\`
+
+          ### Usage
+
+          See [README](https://github.com/vitorpy/hugo-atproto#readme) for configuration and usage instructions.
+
+          ### Checksums
+
+          SHA256 checksums are included with each binary.
+          EOF
+
+          # Create release
+          gh release create "$VERSION" \
+            --title "Release $VERSION" \
+            --notes-file release_notes.md \
+            artifacts/**/*
